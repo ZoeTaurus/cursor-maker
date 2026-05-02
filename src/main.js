@@ -1600,6 +1600,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let posTimer = Timer(timeInterval: 0.01, repeats: true) { [weak self] _ in
             guard let self = self, self.isActive else { return }
             self.injector?.hide()
+            CGDisplayHideCursor(CGMainDisplayID())
             self.updatePosition()
         }
         RunLoop.main.add(posTimer, forMode: .common)
@@ -1631,6 +1632,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self = self, self.isActive else { return }
             self.frameIndex = (self.frameIndex + 1) % self.frames.count
             self.cursorImageView.image = self.frames[self.frameIndex]
+            self.cursorImageView.needsDisplay = true
         }
         RunLoop.main.add(t, forMode: .common)
         animationTimer = t
@@ -1677,11 +1679,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if isActive {
             cursorWindow.orderFrontRegardless()
             injector?.hide()
+            CGDisplayHideCursor(CGMainDisplayID())
             statusItem?.menu?.item(at: 0)?.title = "Custom Cursor Active"
             statusItem?.menu?.item(at: 2)?.title = "Pause"
         } else {
             cursorWindow.orderOut(nil)
             injector?.show()
+            CGDisplayShowCursor(CGMainDisplayID())
             statusItem?.menu?.item(at: 0)?.title = "Paused"
             statusItem?.menu?.item(at: 2)?.title = "Resume"
         }
@@ -1689,13 +1693,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func quit() {
         injector?.show()
+        CGDisplayShowCursor(CGMainDisplayID())
         timer?.invalidate()
         ${isAnimated ? 'animationTimer?.invalidate()' : ''}
         if let m = eventMonitor { NSEvent.removeMonitor(m) }
         NSApp.terminate(nil)
     }
 
-    func applicationWillTerminate(_ n: Notification) { injector?.show() }
+    func applicationWillTerminate(_ n: Notification) {
+        injector?.show()
+        CGDisplayShowCursor(CGMainDisplayID())
+    }
 }
 
 let app = NSApplication.shared
