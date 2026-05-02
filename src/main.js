@@ -1597,11 +1597,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         cursorWindow.orderFrontRegardless()
         injector?.hide()
 
-        timer = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { [weak self] _ in
+        let posTimer = Timer(timeInterval: 0.01, repeats: true) { [weak self] _ in
             guard let self = self, self.isActive else { return }
             self.injector?.hide()
             self.updatePosition()
         }
+        RunLoop.main.add(posTimer, forMode: .common)
+        timer = posTimer
         ${isAnimated ? `
         startAnimation()
         ` : ''}
@@ -1625,11 +1627,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func startAnimation() {
-        animationTimer = Timer.scheduledTimer(withTimeInterval: 1.0/fps, repeats: true) { [weak self] _ in
+        let t = Timer(timeInterval: 1.0/fps, repeats: true) { [weak self] _ in
             guard let self = self, self.isActive else { return }
             self.frameIndex = (self.frameIndex + 1) % self.frames.count
             self.cursorImageView.image = self.frames[self.frameIndex]
         }
+        RunLoop.main.add(t, forMode: .common)
+        animationTimer = t
     }
     ` : `
     func loadCursorImage() -> NSImage? {
