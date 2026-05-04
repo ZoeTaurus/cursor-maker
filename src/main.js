@@ -1560,6 +1560,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var isActive = true
     var timer: Timer?
     var eventMonitor: Any?
+    var displayCursorHidden = false
     ${isAnimated ? `
     var frames: [NSImage] = []
     var frameIndex = 0
@@ -1569,6 +1570,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let cursorSize: CGFloat = ${cursorSize}
     let hotspotX: CGFloat = ${hotspot.x}
     let hotspotY: CGFloat = ${hotspot.y}
+
+    func hideCursor() {
+        injector?.hide()
+        if !displayCursorHidden {
+            CGDisplayHideCursor(CGMainDisplayID())
+            displayCursorHidden = true
+        }
+    }
+
+    func showCursor() {
+        injector?.show()
+        if displayCursorHidden {
+            CGDisplayShowCursor(CGMainDisplayID())
+            displayCursorHidden = false
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ${isAnimated ? `
@@ -1588,19 +1605,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         injector = CursorInjector()
         cursorWindow = CursorWindow(size: cursorSize)
         cursorImageView = NSImageView(frame: NSRect(x: 0, y: 0, width: cursorSize, height: cursorSize))
-        ${isAnimated ? 'cursorImageView.image = frames[0]' : 'cursorImageView.image = image'}
         cursorImageView.imageScaling = .scaleProportionallyUpOrDown
+        cursorImageView.wantsLayer = true
+        ${isAnimated ? 'cursorImageView.image = frames[0]' : 'cursorImageView.image = image'}
         cursorWindow.contentView = cursorImageView
 
         setupMenuBar()
         startTracking()
         cursorWindow.orderFrontRegardless()
-        injector?.hide()
+        hideCursor()
 
-        let posTimer = Timer(timeInterval: 0.01, repeats: true) { [weak self] _ in
+        let posTimer = Timer(timeInterval: 0.016, repeats: true) { [weak self] _ in
             guard let self = self, self.isActive else { return }
-            self.injector?.hide()
-            CGDisplayHideCursor(CGMainDisplayID())
+            self.hideCursor()
             self.updatePosition()
         }
         RunLoop.main.add(posTimer, forMode: .common)
@@ -1624,6 +1641,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 break
             }
         }
+        print("Loaded \\(frames.count) frames")
         return !frames.isEmpty
     }
 
@@ -1631,8 +1649,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let t = Timer(timeInterval: 1.0/fps, repeats: true) { [weak self] _ in
             guard let self = self, self.isActive else { return }
             self.frameIndex = (self.frameIndex + 1) % self.frames.count
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
             self.cursorImageView.image = self.frames[self.frameIndex]
-            self.cursorImageView.needsDisplay = true
+            CATransaction.commit()
+            self.cursorImageView.display()
         }
         RunLoop.main.add(t, forMode: .common)
         animationTimer = t
@@ -1678,32 +1699,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         isActive.toggle()
         if isActive {
             cursorWindow.orderFrontRegardless()
-            injector?.hide()
-            CGDisplayHideCursor(CGMainDisplayID())
+            hideCursor()
             statusItem?.menu?.item(at: 0)?.title = "Custom Cursor Active"
             statusItem?.menu?.item(at: 2)?.title = "Pause"
         } else {
             cursorWindow.orderOut(nil)
-            injector?.show()
-            CGDisplayShowCursor(CGMainDisplayID())
+            showCursor()
             statusItem?.menu?.item(at: 0)?.title = "Paused"
             statusItem?.menu?.item(at: 2)?.title = "Resume"
         }
     }
 
     @objc func quit() {
-        injector?.show()
-        CGDisplayShowCursor(CGMainDisplayID())
+        showCursor()
         timer?.invalidate()
         ${isAnimated ? 'animationTimer?.invalidate()' : ''}
         if let m = eventMonitor { NSEvent.removeMonitor(m) }
         NSApp.terminate(nil)
     }
 
-    func applicationWillTerminate(_ n: Notification) {
-        injector?.show()
-        CGDisplayShowCursor(CGMainDisplayID())
-    }
+    func applicationWillTerminate(_ n: Notification) { showCursor() }
 }
 
 let app = NSApplication.shared
